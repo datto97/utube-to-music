@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="vi" data-type="software" data-radius="soft" data-ground="sand" data-buttons="solid" data-motion="off">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Link2File — YouTube → MP3, WAV, MP4</title>
+<meta name="description" content="Link2File: Từ link đến file — chạy trên máy bạn. YouTube → MP3, WAV hoặc MP4, cắt đoạn tùy chọn.">
+<meta name="theme-color" content="#e8e2df">
+<link rel="icon" href="assets/brand/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400..700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/ui/terminal-run/fragment.css">
+<link rel="stylesheet" href="app.css">
+<script src="assets/backgrounds/backgrounds.js"></script>
+<style>
+:root {
+  --p-bg: #e8e2df; --p-surface: #f3efec; --p-ink: #2b2622; --p-muted: #655c58;
+  --p-accent: #0f7d45; --p-accent-ink: #ffffff; --p-action: #0f7d45; --p-action-ink: #ffffff;
+  --font-display: "Urbanist", system-ui, sans-serif;
+  --font-text: "Urbanist", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+</style>
+</head>
+<body class="tool-body">
+<header class="app-bar">
+  <div class="wrap app-bar__inner">
+    <a class="skip-link" href="#track-form">Nhảy tới biểu mẫu</a>
+    <a class="brand-lockup" href="#top" aria-label="Link2File — về đầu trang">
+      <span class="status-dot" id="status-dot" aria-hidden="true" title="Đang kiểm tra…"></span>
+      <img class="brand-lockup__mark" src="assets/brand/logo-mark.svg" width="24" height="24" alt="">
+      <span class="brand-lockup__name">Link<span class="brand-lockup__accent">2</span>File</span>
+    </a>
+    <span class="app-bar__meta muted">Local</span>
+  </div>
+</header>
+
+<main id="top" class="tool-main">
+  <div class="wrap tool-shell" id="tool">
+    <div class="workspace">
+      <div class="workspace__celebrate-wrap" aria-hidden="true">
+        <canvas class="celebrate-canvas" id="celebrate" width="480" height="400"></canvas>
+      </div>
+
+      <div class="success-panel" id="success-panel" hidden>
+        <div class="success-panel__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg>
+        </div>
+        <p class="success-panel__eyebrow muted">Hoàn tất</p>
+        <h2 class="success-panel__title">Đã xong</h2>
+        <p class="success-panel__file" id="success-title"></p>
+        <details class="donate-block">
+          <summary>Ủng hộ (tuỳ chọn)</summary>
+          <div class="donate-block__body">
+            <p class="donate-block__note muted">Tool miễn phí trên máy bạn. Ủng hộ không bắt buộc.</p>
+            <img class="donate-block__qr" src="assets/donate-vietqr.jpg" width="320" height="400" alt="Mã VietQR chuyển khoản VIB">
+            <p class="donate-block__who"><strong>LƯƠNG CÔNG ĐẠT</strong> · VIB</p>
+            <p class="donate-block__stk">
+              <span class="donate-block__num" id="donate-stk">879779792</span>
+              <button class="btn btn--secondary btn--small" type="button" id="copy-stk">Sao chép STK</button>
+            </p>
+            <p class="donate-block__hint muted t-small" id="copy-stk-hint" hidden>Đã sao chép số tài khoản.</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="workspace__body" id="tool-form-wrap">
+        <header class="workspace__intro">
+          <h1 class="workspace__tagline">Từ link đến file — chạy trên máy bạn.</h1>
+          <p class="workspace__desc muted">MP3 · WAV · MP4 · cắt đoạn · một video mỗi lần</p>
+          <p class="deps-warn" id="deps-warn" hidden></p>
+        </header>
+
+        <form id="track-form" class="form form--stack" novalidate>
+          <div class="form-fields">
+          <div class="field field--full">
+            <label for="f-title">Tên file</label>
+            <input id="f-title" name="title" type="text" required autocomplete="off" placeholder="ten-bai-remix">
+          </div>
+          <div class="field field--full">
+            <label for="f-url">Link YouTube</label>
+            <input id="f-url" name="link_youtube" type="url" required inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…">
+          </div>
+          <div class="field field--full">
+            <span class="field__legend" id="format-label">Định dạng đầu ra</span>
+            <div class="format-picker" role="radiogroup" aria-labelledby="format-label">
+              <label class="format-picker__opt">
+                <input type="radio" name="output_format" value="mp3" checked>
+                <span>MP3</span>
+              </label>
+              <label class="format-picker__opt">
+                <input type="radio" name="output_format" value="wav">
+                <span>WAV</span>
+              </label>
+              <label class="format-picker__opt">
+                <input type="radio" name="output_format" value="mp4">
+                <span>MP4</span>
+              </label>
+            </div>
+          </div>
+          <label class="cut-toggle field--full" for="is-cut">
+            <input id="is-cut" name="is_cut" type="checkbox">
+            <span class="cut-toggle__text" id="cut-toggle-text">Cắt đoạn</span>
+          </label>
+          <div class="cut-fields field--full" id="cut-fields" aria-hidden="true">
+            <div class="field">
+              <label for="f-start">Bắt đầu</label>
+              <input id="f-start" name="start_second" class="input--time" type="text" placeholder="0:38" disabled>
+            </div>
+            <div class="field">
+              <label for="f-end">Kết thúc</label>
+              <input id="f-end" name="end_second" class="input--time" type="text" placeholder="Để trống = hết bài" disabled>
+            </div>
+          </div>
+          </div>
+          <p class="form__status field--full" role="status" data-form-status hidden></p>
+        </form>
+
+        <details class="log-details">
+          <summary>Nhật ký</summary>
+          <div class="log-panel">
+            <div class="ui ui-panel ui-term" data-ui="terminal-run">
+              <div class="ui-term__head">
+                <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="ui-term__title">output/</span>
+              </div>
+              <div class="ui-term__screen">
+                <div class="ui-term__track" id="log-track">
+                  <div class="ui-term__ln ui-term__cmd"><span class="ui-term__cwd">~</span><span class="ui-term__sig">$</span><span class="ui-term__typed">Sẵn sàng</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
+        <div class="result-list" id="result-list" aria-live="polite"></div>
+      </div>
+
+      <div class="action-strip" id="action-strip" data-phase="idle">
+        <div class="action-steps" aria-hidden="true">
+          <span class="action-steps__item" data-step="convert">Chuyển đổi</span>
+          <span class="action-steps__line" aria-hidden="true"></span>
+          <span class="action-steps__item" data-step="download">Tải</span>
+        </div>
+        <div class="action-strip__row">
+          <button class="btn btn--primary action-btn" type="submit" form="track-form" id="primary-action">
+            <span class="action-btn__spin" aria-hidden="true"></span>
+            <span class="action-btn__label" id="action-label">Chuyển đổi</span>
+          </button>
+          <button class="btn btn--secondary action-btn--reset" type="button" id="action-reset" hidden>Tải bài khác</button>
+        </div>
+      </div>
+    </div>
+
+    <p class="tool-shell__legal muted t-small"><strong class="tool-shell__brand">Link2File</strong> — file lưu trong <code>output/</code>. Chỉ tải nội dung bạn có quyền dùng.</p>
+  </div>
+</main>
+
+<script type="module" src="assets/system.js"></script>
+<script src="config.js"></script>
+<script src="app.js" defer></script>
+</body>
+</html>

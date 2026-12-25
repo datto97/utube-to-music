@@ -1,0 +1,31 @@
+# Outputs and caches
+output/
+__pycache__/
+*.py[cod]
+.Python
+.DS_Store
+
+# Taste-skill local state
+.taste-skill/
+web/.taste-skill/
+
+# Unused heavy UI assets (not referenced by Link2File index)
+web/assets/photos/
+web/assets/effects/
+web/assets/objects/
+web/assets/diagrams/
+web/assets/components/
+web/assets/icons/
+web/assets/moments/
+web/assets/scenes/
+web/assets/ui/_lab/
+web/assets/ui/*.html
+web/assets/starter.html
+web/assets/motion/demo.html
+web/assets/backgrounds/demo.html
+
+# Env / IDE
+.env
+.env.*
+.idea/
+.vscode/
