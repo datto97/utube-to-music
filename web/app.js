@@ -26,6 +26,20 @@ function apiUrl(path) {
   return `${API_BASE}${p}`;
 }
 
+function showCloudHint() {
+  if (!API_BASE) return;
+  const intro = document.querySelector(".workspace__intro");
+  if (!intro || document.getElementById("cloud-hint")) return;
+  const p = document.createElement("p");
+  p.id = "cloud-hint";
+  p.className = "workspace__cloud-hint muted";
+  p.textContent =
+    "API trên cloud: ưu tiên clip ngắn (MP3). Video dài hoặc MP4 nặng có thể timeout hoặc hết RAM trên gói miễn phí.";
+  intro.appendChild(p);
+}
+
+showCloudHint();
+
 function resolveDownloadUrl(url) {
   if (!url || /^https?:\/\//i.test(url)) return url;
   return apiUrl(url);

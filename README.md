@@ -66,7 +66,17 @@ Convert YouTube cần **yt-dlp** và **ffmpeg** — **không chạy được ch�
    - **`ALLOWED_ORIGINS`** = `https://your-vercel-app.vercel.app` (hoặc `*` để thử).
 4. Copy URL Railway → dán vào Vercel `LINK2FILE_API`.
 
-Giới hạn: timeout gói Railway, MP4 nặng, băng thông, tuân thủ ToS YouTube. **Supabase** không bắt buộc (chỉ hữu ích nếu sau này lưu file/job trên Storage/DB).
+**Railway có miễn phí không?** Có — gói **Free $0** với **~$5 credit/tháng**, service **ngủ khi idle**; hết credit thì dừng đến tháng sau. Vercel host UI **miễn phí**. **Supabase không bắt buộc** (không chạy yt-dlp/ffmpeg).
+
+| Gói / nền tảng | Phù hợp |
+|----------------|---------|
+| Railway Free + Vercel | Demo public, MP3, clip ngắn |
+| Railway Hobby ~$5 | Side project, always-on |
+| Render Free | Tương tự Railway (sleep 15 phút, disk tạm) |
+| Oracle Always Free VM | Miễn phí lâu, tự admin |
+| Local `web/server.py` | Cá nhân, không timeout proxy |
+
+Chi tiết, timeout HTTP ~5 phút, egress: **[docs/HOSTING.md](docs/HOSTING.md)**.
 
 ## CLI
 
