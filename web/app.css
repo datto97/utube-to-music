@@ -229,6 +229,16 @@
   color: var(--p-ink);
 }
 
+.format-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.format-note strong {
+  font-weight: 600;
+}
+
 .format-picker {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

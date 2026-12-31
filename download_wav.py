@@ -16,6 +16,7 @@ from typing import Any
 
 MP3_BITRATE = "320K"
 OUTPUT_EXTS = {".mp3", ".wav", ".m4a", ".flac", ".opus", ".webm", ".mp4", ".mkv", ".part"}
+# Web UI tạm chỉ MP3; CLI/API vẫn hỗ trợ wav/mp4 khi cần.
 ALLOWED_FORMATS = frozenset({"mp3", "wav", "mp4"})
 DEFAULT_FORMAT = "mp3"
 
@@ -263,6 +264,44 @@ def process(payload: dict[str, Any], output_dir: Path) -> Path:
         raise RuntimeError(f"expected output file was not created: {final_path}")
 
     return final_path.resolve()
+
+
+def fetch_duration_sec(url: str) -> float | None:
+    cmd = ["yt-dlp", "--no-playlist", "--print", "duration", url]
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        s = proc.stdout.strip()
+        if s and s.upper() != "NA":
+            return float(s)
+    except (subprocess.CalledProcessError, ValueError):
+        pass
+    return None
+
+
+def effective_duration_sec(payload: dict[str, Any], full_duration: float | None) -> float | None:
+    if payload["is_cut"]:
+        start = float(payload["start_second"])
+        if payload["end_second"] is not None:
+            return float(payload["end_second"]) - start
+        if full_duration is not None:
+            return max(0.0, full_duration - start)
+        return None
+    return full_duration
+
+
+def check_max_duration(payload: dict[str, Any], max_sec: float | None) -> None:
+    if max_sec is None or max_sec <= 0:
+        return
+    full = fetch_duration_sec(payload["link_youtube"])
+    effective = effective_duration_sec(payload, full)
+    if effective is None:
+        return
+    if effective > max_sec:
+        mins = int(max_sec // 60)
+        raise ValueError(
+            f"Đoạn tải ({int(effective)}s) vượt giới hạn public ({mins} phút). "
+            "Rút ngắn video hoặc bật cắt đoạn."
+        )
 
 
 def process_item(item: dict[str, Any], output_dir: Path) -> dict[str, Any]:

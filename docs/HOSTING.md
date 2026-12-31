@@ -27,13 +27,19 @@ Tài liệu: [Railway Free](https://docs.railway.com/pricing/free-plan), [Railwa
 
 ---
 
-## Rủi ro với code hiện tại
+## API trên cloud
 
-Luồng: `POST /api/download` **chờ xong** rồi trả JSON + link tải.
+- **`POST /api/jobs`** → `jobId` (202); **`GET /api/jobs/:id`** → poll đến `done` / `failed`.
+- **`POST /api/download`**: tắt khi `API_ONLY=1` (production Docker).
+- Giới hạn (env mặc định Docker): **MP3**, `MAX_DURATION_SEC=1200`, `RATE_LIMIT_PER_HOUR=10`, `OUTPUT_TTL_HOURS=24`.
 
-- **RAM 512 MB** (Railway Free): MP4 dễ hết bộ nhớ.
+Rủi ro còn lại:
+
+- **RAM 512 MB** (Railway Free): video dài vẫn dễ OOM.
 - **Egress**: tải file trừ credit (~$0.05/GB trên Railway).
-- **Sleep**: request đầu sau idle = chờ wake service.
+- **Sleep** (chỉ Free): request đầu sau idle = chờ wake — dùng **Hobby** cho stable public.
+
+Checklist deploy: **[DEPLOY.md](./DEPLOY.md)**.
 
 ---
 
@@ -46,14 +52,8 @@ Luồng: `POST /api/download` **chờ xong** rồi trả JSON + link tải.
 
 ---
 
-## Sau này: video dài trên free
-
-API **bất đồng bộ**: `POST /api/jobs` → `jobId`; poll `GET /api/jobs/:id` hoặc WebSocket — tránh giữ HTTP > 5 phút.
-
 ---
 
 ## Checklist deploy (dashboard)
 
-1. Vercel: import `utube-to-music`, env **`LINK2FILE_API`** = URL Railway.
-2. Railway: deploy repo, **`PUBLIC_API_BASE`** = URL Railway, **`ALLOWED_ORIGINS`** = domain Vercel.
-3. Test link YouTube **ngắn**, MP3, không cắt.
+Xem **[DEPLOY.md](./DEPLOY.md)** (Railway Hobby, CORS, domain, UptimeRobot, smoke test).

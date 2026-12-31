@@ -38,9 +38,9 @@ Link có `list=` vẫn chỉ tải **một** video (`--no-playlist`).
 python3 web/server.py
 ```
 
-Mở http://127.0.0.1:8765/ — giao diện **Link2File** (form, MP3/WAV/MP4). File nằm trong `output/`.
+Mở http://127.0.0.1:8765/ — giao diện **Link2File** (form **MP3**). File nằm trong `output/`.
 
-JSON field `output_format`: `mp3` | `wav` | `mp4` (web form gửi kèm).
+Web hiện chỉ **MP3** (WAV/MP4 tạm tắt trên UI). CLI vẫn nhận `output_format`: `mp3` | `wav` | `mp4`.
 
 ## Deploy (Vercel + Railway)
 
@@ -61,10 +61,14 @@ Convert YouTube cần **yt-dlp** và **ffmpeg** — **không chạy được ch�
 
 1. New project → Deploy from GitHub → repo `utube-to-music`.
 2. Dùng `Dockerfile` / `railway.toml` (health: `/api/health`).
-3. Biến môi trường:
-   - **`PUBLIC_API_BASE`** = cùng URL Railway (để `download_url` trả link tuyệt đối).
-   - **`ALLOWED_ORIGINS`** = `https://your-vercel-app.vercel.app` (hoặc `*` để thử).
-4. Copy URL Railway → dán vào Vercel `LINK2FILE_API`.
+3. Biến môi trường (production):
+   - **`PUBLIC_API_BASE`** = URL public Railway (không slash cuối).
+   - **`ALLOWED_ORIGINS`** = domain Vercel (không `*`).
+   - Tuỳ chọn: `MAX_DURATION_SEC`, `RATE_LIMIT_PER_HOUR`, `OUTPUT_TTL_HOURS` (xem Dockerfile).
+4. Copy URL Railway → Vercel **`LINK2FILE_API`**.
+5. Checklist đầy đủ: **[docs/DEPLOY.md](docs/DEPLOY.md)**.
+
+Web gọi **`POST /api/jobs`** + poll **`GET /api/jobs/:id`** (tránh timeout proxy). Local vẫn có sync `/api/download` khi không `API_ONLY`.
 
 **Railway có miễn phí không?** Có — gói **Free $0** với **~$5 credit/tháng**, service **ngủ khi idle**; hết credit thì dừng đến tháng sau. Vercel host UI **miễn phí**. **Supabase không bắt buộc** (không chạy yt-dlp/ffmpeg).
 

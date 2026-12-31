@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Link2File — YouTube → MP3, WAV, MP4</title>
-<meta name="description" content="Link2File: Từ link đến file — chạy trên máy bạn. YouTube → MP3, WAV hoặc MP4, cắt đoạn tùy chọn.">
+<title>Link2File — YouTube → MP3</title>
+<meta name="description" content="Link2File: Từ link đến file — chạy trên máy bạn. YouTube → MP3 320 kbps, cắt đoạn tùy chọn.">
 <meta name="theme-color" content="#e8e2df">
 <link rel="icon" href="assets/brand/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -71,7 +71,7 @@
       <div class="workspace__body" id="tool-form-wrap">
         <header class="workspace__intro">
           <h1 class="workspace__tagline">Từ link đến file — chạy trên máy bạn.</h1>
-          <p class="workspace__desc muted">MP3 · WAV · MP4 · cắt đoạn · một video mỗi lần</p>
+          <p class="workspace__desc muted">MP3 320 kbps · cắt đoạn · một video mỗi lần</p>
           <p class="deps-warn" id="deps-warn" hidden></p>
         </header>
 
@@ -85,6 +85,9 @@
             <label for="f-url">Link YouTube</label>
             <input id="f-url" name="link_youtube" type="url" required inputmode="url" autocomplete="off" placeholder="https://www.youtube.com/watch?v=…">
           </div>
+          <input type="hidden" name="output_format" value="mp3">
+          <p class="format-note field--full muted">Đầu ra: <strong>MP3</strong> (WAV/MP4 tạm tắt trên web — phù hợp cloud/free; CLI vẫn hỗ trợ).</p>
+          <!-- Tạm ẩn — bật lại khi có backend mạnh hơn / async jobs
           <div class="field field--full">
             <span class="field__legend" id="format-label">Định dạng đầu ra</span>
             <div class="format-picker" role="radiogroup" aria-labelledby="format-label">
@@ -102,6 +105,7 @@
               </label>
             </div>
           </div>
+          -->
           <label class="cut-toggle field--full" for="is-cut">
             <input id="is-cut" name="is_cut" type="checkbox">
             <span class="cut-toggle__text" id="cut-toggle-text">Cắt đoạn</span>
@@ -155,7 +159,7 @@
       </div>
     </div>
 
-    <p class="tool-shell__legal muted t-small"><strong class="tool-shell__brand">Link2File</strong> — file lưu trong <code>output/</code>. Chỉ tải nội dung bạn có quyền dùng.</p>
+    <p class="tool-shell__legal muted t-small"><strong class="tool-shell__brand">Link2File</strong> — chỉ dùng với nội dung bạn có quyền (bản quyền, điều khoản YouTube). File tạm trên máy chủ hoặc <code>output/</code> được xóa theo chính sách lưu trữ; không lưu thư viện công cộng.</p>
   </div>
 </main>
 

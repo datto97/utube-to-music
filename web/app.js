@@ -34,7 +34,7 @@ function showCloudHint() {
   p.id = "cloud-hint";
   p.className = "workspace__cloud-hint muted";
   p.textContent =
-    "API trên cloud: ưu tiên clip ngắn (MP3). Video dài hoặc MP4 nặng có thể timeout hoặc hết RAM trên gói miễn phí.";
+    "API cloud: job bất đồng bộ — chờ xong rồi tải. Giới hạn ~20 phút/clip; clip ngắn ổn định hơn.";
   intro.appendChild(p);
 }
 
@@ -113,23 +113,12 @@ function resetFlow() {
 }
 
 function selectedFormat() {
-  const picked = form?.querySelector('input[name="output_format"]:checked');
-  return picked?.value || "mp3";
+  const hidden = form?.querySelector('input[name="output_format"]');
+  return hidden?.value || "mp3";
 }
-
-function updateCutToggleLabel() {
-  const el = document.getElementById("cut-toggle-text");
-  if (!el) return;
-  el.textContent = selectedFormat() === "mp4" ? "Cắt đoạn video" : "Cắt đoạn audio";
-}
-
-form?.querySelectorAll('input[name="output_format"]').forEach((radio) => {
-  radio.addEventListener("change", updateCutToggleLabel);
-});
-updateCutToggleLabel();
 
 function showSuccess(data) {
-  const ext = data.format || selectedFormat();
+  const ext = data.format || "mp3";
   downloadMeta = {
     url: resolveDownloadUrl(data.download_url),
     filename: `${data.title}.${ext}`,
@@ -255,13 +244,107 @@ function formToItem(fd) {
   };
 }
 
-async function postDownload(body) {
+const POLL_MS = 2500;
+const POLL_MAX_MS = 45 * 60 * 1000;
+
+function userFacingError(data, status) {
+  if (status === 429 || data?.code === "rate_limit") {
+    return data?.error || "Quá nhiều lượt trong giờ qua. Thử lại sau.";
+  }
+  if (status === 410 || data?.code === "use_jobs") {
+    return "Máy chủ chỉ hỗ trợ job — vui lòng tải lại trang.";
+  }
+  if (status === 503) {
+    return "Máy chủ đang khởi động lại. Thử lại sau vài giây.";
+  }
+  return data?.error || "Có lỗi khi chuyển đổi.";
+}
+
+async function createJob(body) {
+  const res = await fetch(apiUrl("/api/jobs"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(userFacingError(data, res.status));
+    err.status = res.status;
+    err.payload = data;
+    throw err;
+  }
+  return data;
+}
+
+async function fetchJob(jobId) {
+  const res = await fetch(apiUrl(`/api/jobs/${jobId}`));
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(userFacingError(data, res.status));
+    err.status = res.status;
+    err.payload = data;
+    throw err;
+  }
+  return data;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function runJobUntilDone(body, onProgress) {
+  const created = await createJob(body);
+  const jobId = created.jobId;
+  if (!jobId) {
+    throw new Error("Máy chủ không trả jobId.");
+  }
+  const started = Date.now();
+  onProgress?.("queued");
+  while (Date.now() - started < POLL_MAX_MS) {
+    const snap = await fetchJob(jobId);
+    if (snap.status === "done" && snap.download_url) {
+      return {
+        ok: true,
+        title: snap.title,
+        format: snap.format || "mp3",
+        download_url: snap.download_url,
+      };
+    }
+    if (snap.status === "failed") {
+      return { ok: false, error: snap.error || "Chuyển đổi thất bại." };
+    }
+    onProgress?.(snap.status || "running");
+    await sleep(POLL_MS);
+  }
+  return {
+    ok: false,
+    error: "Hết thời gian chờ (video quá dài hoặc máy chủ bận). Thử clip ngắn hơn.",
+    code: "poll_timeout",
+  };
+}
+
+async function postDownloadSync(body) {
   const res = await fetch(apiUrl("/api/download"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  return res.json();
+  return { status: res.status, data: await res.json() };
+}
+
+async function convertItem(item, onProgress) {
+  try {
+    return await runJobUntilDone(item, onProgress);
+  } catch (err) {
+    if (err.status === 404 && !API_BASE) {
+      const { status, data } = await postDownloadSync(item);
+      if (!data?.ok && status >= 400) {
+        return { ok: false, error: userFacingError(data, status) };
+      }
+      return data;
+    }
+    throw err;
+  }
 }
 
 function setHealthDot(ok) {
@@ -284,24 +367,32 @@ form?.addEventListener("submit", async (e) => {
   status.hidden = true;
   setActionPhase("converting");
   try {
-    const data = await postDownload(item);
+    const data = await convertItem(item, (phase) => {
+      if (phase === "running") appendLog("… đang xử lý trên máy chủ");
+    });
     if (data.ok) {
       appendLog(`✓ Xong: ${data.title}`);
       showSuccess(data);
     } else {
-      appendLog(`✗ ${data.error || "Thất bại"}`);
-      status.textContent = data.error || "Có lỗi khi chuyển đổi.";
+      const msg = data.error || "Thất bại";
+      appendLog(`✗ ${msg}`);
+      status.textContent = msg;
       status.hidden = false;
       setActionPhase("idle");
-      renderError(item.title, data.error || "Lỗi");
+      renderError(item.title, msg);
       document.querySelector(".log-details")?.setAttribute("open", "");
     }
   } catch (err) {
-    appendLog(`✗ ${err.message}`);
-    status.textContent = "Không gọi được máy chủ. Chạy python3 web/server.py.";
+    const msg =
+      err.message ||
+      (API_BASE
+        ? "Không kết nối được API cloud. Kiểm tra mạng hoặc thử lại sau."
+        : "Không gọi được máy chủ. Chạy python3 web/server.py.");
+    appendLog(`✗ ${msg}`);
+    status.textContent = msg;
     status.hidden = false;
     setActionPhase("idle");
-    renderError(item.title, err.message);
+    renderError(item.title, msg);
   }
 });
 

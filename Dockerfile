@@ -11,6 +11,7 @@ WORKDIR /app
 
 COPY download_wav.py .
 COPY web/server.py web/server.py
+COPY web/production.py web/production.py
 COPY playlist-tiec.json playlist-tiec.json
 
 RUN mkdir -p /app/output
@@ -18,7 +19,9 @@ RUN mkdir -p /app/output
 ENV API_ONLY=1
 ENV HOST=0.0.0.0
 ENV PORT=8080
-ENV ALLOWED_ORIGINS=*
+ENV MAX_DURATION_SEC=1200
+ENV RATE_LIMIT_PER_HOUR=10
+ENV OUTPUT_TTL_HOURS=24
 
 EXPOSE 8080
 
