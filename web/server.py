@@ -30,7 +30,17 @@ _lock = threading.Lock()
 
 API_ONLY = os.environ.get("API_ONLY", "").lower() in ("1", "true", "yes")
 PUBLIC_API_BASE = os.environ.get("PUBLIC_API_BASE", "").rstrip("/")
-_ALLOWED = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",") if o.strip()]
+
+
+def _normalize_origin(value: str) -> str:
+    return value.strip().rstrip("/")
+
+
+_ALLOWED = [
+    _normalize_origin(o)
+    for o in os.environ.get("ALLOWED_ORIGINS", "*").split(",")
+    if o.strip()
+]
 _MAX_DURATION_SEC = float(os.environ.get("MAX_DURATION_SEC", "1200" if API_ONLY else "0"))
 _RATE_LIMIT = int(os.environ.get("RATE_LIMIT_PER_HOUR", "10" if API_ONLY else "0"))
 
@@ -108,15 +118,23 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path.startswith("/api/"):
             super().log_message(format, *args)
 
+    def _origin_allowed(self, origin: str | None) -> bool:
+        if "*" in _ALLOWED:
+            return True
+        if not origin:
+            return False
+        return _normalize_origin(origin) in _ALLOWED
+
     def _apply_cors(self) -> None:
         if not self.path.startswith("/api/"):
             return
         origin = self.headers.get("Origin")
-        if "*" in _ALLOWED:
-            self.send_header("Access-Control-Allow-Origin", "*")
-        elif origin and origin in _ALLOWED:
-            self.send_header("Access-Control-Allow-Origin", origin)
-            self.send_header("Vary", "Origin")
+        if self._origin_allowed(origin):
+            if "*" in _ALLOWED:
+                self.send_header("Access-Control-Allow-Origin", "*")
+            elif origin:
+                self.send_header("Access-Control-Allow-Origin", origin)
+                self.send_header("Vary", "Origin")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
 
@@ -207,6 +225,8 @@ class Handler(SimpleHTTPRequestHandler):
                     "output": str(OUTPUT_DIR),
                     "api_only": API_ONLY,
                     "async_jobs": True,
+                    "cors_wildcard": "*" in _ALLOWED,
+                    "cors_origin_ok": self._origin_allowed(self.headers.get("Origin")),
                 }
             )
             return

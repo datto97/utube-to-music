@@ -401,6 +401,11 @@ fetch(apiUrl("/api/health"))
   .then((data) => {
     const ok = Boolean(data.deps?.yt_dlp && data.deps?.ffmpeg);
     setHealthDot(ok);
+    if (API_BASE && data.cors_origin_ok === false) {
+      depsWarn.hidden = false;
+      depsWarn.textContent =
+        "CORS chưa khớp: Railway ALLOWED_ORIGINS phải trùng URL trang này (https, không slash cuối).";
+    }
     if (!ok) {
       depsWarn.hidden = false;
       depsWarn.textContent =
@@ -410,5 +415,7 @@ fetch(apiUrl("/api/health"))
   .catch(() => {
     setHealthDot(false);
     depsWarn.hidden = false;
-    depsWarn.textContent = "Chạy server: python3 web/server.py từ thư mục dự án.";
+    depsWarn.textContent = API_BASE
+      ? "Không gọi được API cloud (thường do CORS). Trên Railway đặt ALLOWED_ORIGINS đúng URL Vercel, ví dụ https://utube-to-music.vercel.app"
+      : "Chạy server: python3 web/server.py từ thư mục dự án.";
   });
