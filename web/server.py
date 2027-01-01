@@ -217,6 +217,7 @@ class Handler(SimpleHTTPRequestHandler):
             deps = {
                 "yt_dlp": bool(download_wav.shutil.which("yt-dlp")),
                 "ffmpeg": bool(download_wav.shutil.which("ffmpeg")),
+                "deno": bool(download_wav.shutil.which("deno")),
             }
             self._send_json(
                 {

@@ -92,10 +92,20 @@ def parse_item(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _clip_output(text: str, limit: int = 900) -> str:
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    return "…\n" + text[-limit:]
+
+
 def run(cmd: list[str]) -> None:
     try:
-        subprocess.run(cmd, check=True)
+        subprocess.run(cmd, check=True, capture_output=True, text=True)
     except subprocess.CalledProcessError as e:
+        detail = _clip_output((e.stderr or e.stdout or "").strip())
+        if detail:
+            raise RuntimeError(detail) from e
         raise RuntimeError(f"command failed (exit {e.returncode}): {' '.join(cmd)}") from e
     except FileNotFoundError as e:
         raise RuntimeError(f"executable not found: {cmd[0]}") from e
@@ -121,6 +131,10 @@ def yt_dlp_fetch(url: str, output_template: str, fmt: str) -> None:
         output_template,
         "--no-write-info-json",
         "--no-write-thumbnail",
+        "--retries",
+        "3",
+        "--fragment-retries",
+        "3",
     ]
     if fmt == "mp4":
         cmd.extend(
