@@ -1,71 +1,110 @@
-# Production deploy — Link2File (stable public)
+# Production deploy — Link2File (Vercel Free + Railway Free)
 
-Checklist cho **Vercel (UI)** + **Railway Hobby (API)**. Làm lần lượt; dùng URL staging (`*.vercel.app`, `*.up.railway.app`) trước khi gắn domain.
+Stack **$0**: UI trên **Vercel Free**, API trên **Railway Free** (~$5 credit/tháng, service **ngủ khi idle**). Làm theo thứ tự bên dưới.
 
-## 1. GitHub
+## Giới hạn Railway Free (đọc trước)
 
-- Repo: [datto97/utube-to-music](https://github.com/datto97/utube-to-music)
-- Nhánh `main` phải chứa job API (`POST /api/jobs`, `GET /api/jobs/:id`).
+| Hiện tượng | Cách xử lý |
+|------------|------------|
+| **Ngủ** sau ~5–10 phút không ai gọi | Request đầu sau idle chờ **30s–1 phút** (wake) — thử lại. UptimeRobot ping `/api/health` giữ service “ấm” (vẫn tốn credit). |
+| **~$5 credit/tháng** hết | Service dừng đến tháng sau; ít user + clip ngắn thường đủ demo. |
+| **RAM 512 MB** | Chỉ **MP3**, clip **ngắn**; video dài dễ OOM. |
+| **Egress** | Mỗi lần user tải file trừ credit. |
 
-## 2. Railway (API)
+UI đã dùng **job async** (`/api/jobs`) — convert dài không giữ một HTTP request 5 phút như trước. Vẫn nên **`MAX_DURATION_SEC=600`** (10 phút) trên Free.
 
-1. [railway.app](https://railway.app) → New project → Deploy from GitHub → `utube-to-music`.
-2. Plan: **Hobby** (~$5/tháng) — always-on, phù hợp public ổn định.
-3. Build dùng [`Dockerfile`](../Dockerfile) / [`railway.toml`](../railway.toml); health: `GET /api/health`.
-4. **Variables** (Settings → Variables):
+---
 
-| Biến | Ví dụ | Ghi chú |
-|------|--------|--------|
-| `PUBLIC_API_BASE` | `https://api.example.com` | URL public API, **không** slash cuối |
-| `ALLOWED_ORIGINS` | `https://link2file.example.com,https://www.link2file.example.com` | **Không** dùng `*` production |
-| `API_ONLY` | `1` | Mặc định trong Dockerfile |
-| `MAX_DURATION_SEC` | `1200` | ~20 phút/clip |
-| `RATE_LIMIT_PER_HOUR` | `10` | / IP |
-| `OUTPUT_TTL_HOURS` | `24` | Xóa file cũ trong `output/` |
+## Bước 1 — GitHub
 
-5. **Networking** → Generate domain hoặc custom domain (CNAME `api.` → Railway).
-6. Verify: `curl -sS https://<api>/api/health` → `{"ok":true,...}`.
+Repo: https://github.com/datto97/utube-to-music — nhánh `main`.
 
-## 3. Vercel (frontend)
+---
 
-1. Import `utube-to-music`; giữ [`vercel.json`](../vercel.json).
-2. **Environment** (Production):
-   - `LINK2FILE_API` = giá trị `PUBLIC_API_BASE` (cùng URL API).
-3. Redeploy sau khi đổi env.
-4. (Tuỳ chọn) **Domains** → domain chính; thêm `www` redirect.
+## Bước 2 — Railway Free (API)
 
-## 4. Custom domain (HTTPS)
+1. Vào https://railway.app → đăng nhập GitHub.
+2. **New Project** → **Deploy from GitHub repo** → chọn **`utube-to-music`**.
+3. **Không** cần upgrade Hobby — giữ **Free** (Workspace / Plan = Free).
+4. Service build từ **Dockerfile** ([`railway.toml`](../railway.toml), health `/api/health`).
+5. **Settings → Networking** → **Generate Domain** → copy URL, ví dụ  
+   `https://utube-to-music-production-xxxx.up.railway.app`  
+   Gọi là **`API_URL`** (không có `/` cuối).
+6. **Variables** (service → **Variables**):
 
-| Host | Chỉ vào |
+| Biến | Giá trị (Free khuyến nghị) |
+|------|----------------------------|
+| `PUBLIC_API_BASE` | = `API_URL` |
+| `ALLOWED_ORIGINS` | **URL Vercel** (UI), ví dụ `https://utube-to-music.vercel.app` — **không** dùng URL Railway. Sai → **Failed to fetch**. Test tạm: `*` |
+| `MAX_DURATION_SEC` | `600` (10 phút) |
+| `RATE_LIMIT_PER_HOUR` | `10` |
+| `OUTPUT_TTL_HOURS` | `24` |
+
+`API_ONLY=1` đã set trong Dockerfile.
+
+7. Kiểm tra:
+
+```bash
+curl -sS "API_URL/api/health"
+```
+
+→ `"ok": true`, `"yt_dlp": true`, `"ffmpeg": true`.
+
+---
+
+## Bước 3 — Vercel Free (UI)
+
+1. https://vercel.com → **Add New → Project** → import **`utube-to-music`**.
+2. Giữ cấu hình từ [`vercel.json`](../vercel.json) (build `scripts/write-config.js`, output `web`).
+3. **Environment Variables** (Production):
+   - `LINK2FILE_API` = **`API_URL`** (cùng Railway).
+4. **Deploy** → copy URL, ví dụ `https://utube-to-music.vercel.app` → **`WEB_URL`**.
+
+5. Quay lại Railway → sửa **`ALLOWED_ORIGINS`** = **`WEB_URL`** (không slash cuối) → redeploy.
+
+---
+
+## Bước 4 — Smoke test (clip ngắn)
+
+Trên **`WEB_URL`**:
+
+1. Video **&lt; 2 phút**, MP3, không cắt → Chuyển đổi → Tải xuống.
+2. Lần đầu sau khi API ngủ: có thể chậm — đợi hoặc mở `API_URL/api/health` trước.
+3. DevTools: không lỗi CORS; thấy `POST .../api/jobs` rồi `GET .../api/jobs/...`.
+
+---
+
+## Bước 5 — (Tuỳ chọn) Giữ API không ngủ hoàn toàn
+
+UptimeRobot (free): monitor `API_URL/api/health` mỗi **5 phút**. Giảm cold start, **nhưng tiêu credit** Railway. Demo nhỏ: có thể bỏ qua.
+
+---
+
+## Bước 6 — (Tuỳ chọn) Custom domain
+
+| Host | Trỏ tới |
 |------|---------|
-| `link2file.example.com` | Vercel |
-| `api.link2file.example.com` | Railway |
+| `yourdomain.com` | Vercel |
+| `api.yourdomain.com` | Railway |
 
-Sau khi gắn domain: cập nhật `ALLOWED_ORIGINS`, `PUBLIC_API_BASE`, `LINK2FILE_API` → redeploy cả hai.
+Cập nhật `PUBLIC_API_BASE`, `ALLOWED_ORIGINS`, `LINK2FILE_API` → redeploy cả hai.
 
-## 5. UptimeRobot (giám sát)
+---
 
-1. [uptimerobot.com](https://uptimerobot.com) — monitor HTTP(s):
-   - `https://<api>/api/health` — interval 5 phút.
-   - `https://<vercel-domain>/` — interval 5 phút.
-2. Alert email khi down.
+## Khi nào nên lên Hobby (~$5/tháng)
 
-## 6. Smoke test (sau mỗi deploy)
+Nhiều người dùng, cần **always-on**, clip **10–20 phút** ổn định, hoặc hết credit Free mỗi tháng → Railway **Hobby**. Cùng env, chỉ đổi plan.
 
-- [ ] Health API 200.
-- [ ] Mở UI từ Vercel — không lỗi CORS trong DevTools.
-- [ ] Video **&lt; 2 phút**, MP3, không cắt → job xong → tải được.
-- [ ] Bật **cắt đoạn** (vài chục giây) → file đúng đoạn.
-- [ ] Video gần giới hạn (~15–20 phút) hoặc clip dài — job **không** 504 giữa chừng (UI poll đến `done`).
-- [ ] Gửi &gt;10 request/giờ từ một IP → **429** + message tiếng Việt.
+---
 
-## 7. API contract (frontend)
+## API (frontend)
 
-| Method | Path | Mô tả |
-|--------|------|--------|
-| POST | `/api/jobs` | Body = một bài JSON → `202` + `jobId` |
-| GET | `/api/jobs/:id` | `pending` / `running` / `done` / `failed` |
-| GET | `/api/file/:name` | Tải file sau khi `done` |
-| POST | `/api/download` | **410** khi `API_ONLY=1` (local UI vẫn dùng được) |
+| Method | Path |
+|--------|------|
+| POST | `/api/jobs` → `jobId` |
+| GET | `/api/jobs/:id` |
+| GET | `/api/file/:name` |
 
-Chi tiết hosting/free tier: [HOSTING.md](./HOSTING.md).
+Chi tiết so sánh nền tảng: [HOSTING.md](./HOSTING.md).
+
+**YouTube “bot” / remix không tải được trên Railway:** [YOUTUBE-CLOUD.md](./YOUTUBE-CLOUD.md).

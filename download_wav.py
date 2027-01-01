@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -111,6 +113,60 @@ def run(cmd: list[str]) -> None:
         raise RuntimeError(f"executable not found: {cmd[0]}") from e
 
 
+def humanize_ytdlp_error(message: str) -> str:
+    low = message.lower()
+    if "sign in to confirm" in low or "not a bot" in low:
+        return (
+            "YouTube yêu cầu xác minh (chặn IP máy chủ cloud). "
+            "Thử video/link khác, hoặc chạy local: python3 web/server.py. "
+            "Nếu cần bản remix: cấu hình cookie trên Railway — xem docs/YOUTUBE-CLOUD.md."
+        )
+    if "private video" in low:
+        return "Video riêng tư — không tải được."
+    if "video unavailable" in low:
+        return "Video không khả dụng (xóa, geo-block, hoặc giới hạn)."
+    return message
+
+
+_COOKIES_PATH: Path | None = None
+
+
+def ytdlp_cookies_path() -> Path | None:
+    global _COOKIES_PATH
+    if _COOKIES_PATH is not None and _COOKIES_PATH.is_file():
+        return _COOKIES_PATH
+    b64 = os.environ.get("YTDLP_COOKIES_B64", "").strip()
+    if b64:
+        try:
+            dest = Path(tempfile.gettempdir()) / "link2file_yt_cookies.txt"
+            dest.write_bytes(base64.b64decode(b64))
+            _COOKIES_PATH = dest
+            return dest
+        except (ValueError, OSError):
+            pass
+    path = os.environ.get("YTDLP_COOKIE_FILE", "").strip()
+    if path:
+        p = Path(path)
+        if p.is_file():
+            _COOKIES_PATH = p
+            return p
+    return None
+
+
+def ytdlp_player_clients() -> list[str]:
+    raw = os.environ.get("YTDLP_PLAYER_CLIENTS", "").strip()
+    if raw:
+        return [c.strip() for c in raw.split(",") if c.strip()]
+    if os.environ.get("API_ONLY", "").lower() in ("1", "true", "yes"):
+        return ["tv_embedded", "web", "mweb"]
+    return [""]
+
+
+def _is_bot_block_error(message: str) -> bool:
+    low = message.lower()
+    return "sign in to confirm" in low or "not a bot" in low
+
+
 def remove_prior_outputs(output_dir: Path, stem: str) -> None:
     target = unicodedata.normalize("NFC", stem)
     for path in output_dir.iterdir():
@@ -122,56 +178,65 @@ def remove_prior_outputs(output_dir: Path, stem: str) -> None:
             path.unlink()
 
 
-def yt_dlp_fetch(url: str, output_template: str, fmt: str) -> None:
-    cmd = [
-        "yt-dlp",
-        url,
-        "--no-playlist",
-        "-o",
-        output_template,
-        "--no-write-info-json",
-        "--no-write-thumbnail",
-        "--retries",
-        "3",
-        "--fragment-retries",
-        "3",
-    ]
+def _yt_dlp_format_args(fmt: str) -> list[str]:
     if fmt == "mp4":
-        cmd.extend(
-            [
-                "-f",
-                "bv*+ba/b",
-                "--merge-output-format",
-                "mp4",
-            ]
-        )
-    elif fmt == "wav":
-        cmd.extend(
-            [
-                "-f",
-                "bestaudio/best",
-                "--extract-audio",
-                "--audio-format",
-                "wav",
-                "--audio-quality",
-                "0",
-                "--no-keep-video",
-            ]
-        )
-    else:
-        cmd.extend(
-            [
-                "-f",
-                "bestaudio/best",
-                "--extract-audio",
-                "--audio-format",
-                "mp3",
-                "--audio-quality",
-                MP3_BITRATE,
-                "--no-keep-video",
-            ]
-        )
-    run(cmd)
+        return ["-f", "bv*+ba/b", "--merge-output-format", "mp4"]
+    if fmt == "wav":
+        return [
+            "-f",
+            "bestaudio/best",
+            "--extract-audio",
+            "--audio-format",
+            "wav",
+            "--audio-quality",
+            "0",
+            "--no-keep-video",
+        ]
+    return [
+        "-f",
+        "bestaudio/best",
+        "--extract-audio",
+        "--audio-format",
+        "mp3",
+        "--audio-quality",
+        MP3_BITRATE,
+        "--no-keep-video",
+    ]
+
+
+def yt_dlp_fetch(url: str, output_template: str, fmt: str) -> None:
+    cookies = ytdlp_cookies_path()
+    clients = ytdlp_player_clients()
+    last_err: RuntimeError | None = None
+
+    for client in clients:
+        cmd = [
+            "yt-dlp",
+            url,
+            "--no-playlist",
+            "-o",
+            output_template,
+            "--no-write-info-json",
+            "--no-write-thumbnail",
+            "--retries",
+            "3",
+            "--fragment-retries",
+            "3",
+        ]
+        if client:
+            cmd.extend(["--extractor-args", f"youtube:player_client={client}"])
+        if cookies:
+            cmd.extend(["--cookies", str(cookies)])
+        cmd.extend(_yt_dlp_format_args(fmt))
+        try:
+            run(cmd)
+            return
+        except RuntimeError as e:
+            last_err = e
+            if not _is_bot_block_error(str(e)):
+                raise
+    if last_err:
+        raise last_err
 
 
 def find_newest_file(directory: Path, fmt: str) -> Path:
@@ -331,7 +396,11 @@ def process_item(item: dict[str, Any], output_dir: Path) -> dict[str, Any]:
             "is_cut": payload["is_cut"],
         }
     except Exception as e:
-        return {"ok": False, "title": title or "(no title)", "error": str(e)}
+        return {
+            "ok": False,
+            "title": title or "(no title)",
+            "error": humanize_ytdlp_error(str(e)),
+        }
 
 
 def load_json(path: str) -> Any:
